@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام الراعي - النسخة الشاملة</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        :root { --primary: #1a2a3a; --accent: #3498db; --danger: #e74c3c; --success: #2ecc71; --bg: #f4f7f9; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); margin: 0; padding-bottom: 80px; }
+        
+        /* تسجيل الدخول */
+        #login-screen { position: fixed; inset: 0; background: var(--primary); z-index: 9999; display: flex; align-items: center; justify-content: center; }
+        .login-card { background: white; padding: 30px; border-radius: 25px; width: 85%; max-width: 400px; text-align: center; }
+        .google-btn { background: white; color: #555; border: 1px solid #ddd; padding: 12px; border-radius: 10px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; margin-bottom: 15px; font-weight: bold; }
+        
+        /* الهيدر */
+        .main-header { background: var(--primary); color: white; padding: 15px; border-radius: 0 0 20px 20px; position: sticky; top: 0; z-index: 1000; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .flex-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 5px; }
+        
+        /* الواجهة */
+        .container { padding: 15px; }
+        .card { background: white; border-radius: 15px; padding: 15px; margin-bottom: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #eee; }
+        .card-header { font-weight: bold; color: var(--primary); border-right: 4px solid var(--accent); padding-right: 10px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+        
+        /* الجدول */
+        .table-area { overflow-x: auto; border: 1px solid #ccc; border-radius: 10px; background: white; }
+        table { width: 100%; border-collapse: collapse; min-width: 850px; }
+        th { background: #f1f1f1; color: var(--primary); padding: 12px 5px; font-size: 12px; border: 1px solid #ccc; }
+        td { padding: 10px 5px; text-align: center; border: 1px solid #eee; font-size: 13px; }
+        .is-p { background: #e8f5e9 !important; color: var(--success); font-weight: bold; }
+        .is-p::after { content: '✔'; font-size: 16px; }
+        .day-cell { cursor: pointer; min-width: 45px; transition: 0.2s; }
+        .day-cell:hover { background: #f9f9f9; }
+        
+        /* الأزرار والمدخلات */
+        .btn { padding: 10px 15px; border-radius: 10px; border: none; cursor: pointer; font-weight: bold; color: white; transition: 0.3s; }
+        .btn-blue { background: var(--accent); }
+        .btn-red { background: var(--danger); }
+        .btn-green { background: var(--success); }
+        .btn:active { transform: scale(0.95); }
+        .input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #ddd; margin-bottom: 10px; box-sizing: border-box; font-family: inherit; }
+        
+        /* المنيو السفلي */
+        .nav { position: fixed; bottom: 0; width: 100%; background: white; display: flex; height: 70px; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); border-top: 1px solid #eee; }
+        .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #888; cursor: pointer; font-size: 12px; }
+        .nav-item.active { color: var(--accent); font-weight: bold; }
+        .nav-item span:first-child { font-size: 20px; margin-bottom: 4px; }
+
+        @media print { .no-print, #login-screen, .nav, .main-header { display: none !important; } .container { padding: 0; } .card { box-shadow: none; border: 1px solid #000; } table { width: 100% !important; border: 1px solid #000; } th, td { border: 1px solid #000; } }
+    </style>
+</head>
+<body>
+
+<div id="login-screen" class="no-print">
+    <div class="login-card">
+        <h2 style="margin-top:0; color: var(--primary);">مجموعة الراعي</h2>
+        <button class="google-btn" onclick="login()">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" width="20"> الدخول بحساب جوجل
+        </button>
+        <div style="margin: 10px 0; color: #888;">أو</div>
+        <input type="password" id="pass" class="input" placeholder="كلمة المرور">
+        <button class="btn btn-blue" style="width:100%" onclick="login()">دخول للنظام</button>
+    </div>
+</div>
+
+<div id="app" style="display: none;">
+    <header class="main-header no-print">
+        <div class="flex-row">
+            <span id="displayClassName" style="font-weight: bold;">الفصل الحالي: كشافة</span>
+            <select id="classSelector" class="input" style="width: auto; margin:0; padding: 5px;" onchange="switchClass()"></select>
+        </div>
+    </header>
+
+    <div class="container">
+        <div id="page-scan" class="page">
+            <div class="card">
+                <div class="card-header">📸 ماسح QR الذكي</div>
+                <div id="reader" style="border-radius:15px; overflow:hidden; background: #000;"></div>
+                <div id="status" style="text-align:center; margin-top:15px; font-weight:bold; color:var(--success)">جاهز للمسح...</div>
+            </div>
+        </div>
+
+        <div id="page-admin" class="page" style="display: none;">
+            <div class="card no-print">
+                <div class="card-header">📲 مزامنة البيانات (للموبايل التاني)</div>
+                <div class="flex-row">
+                    <button class="btn btn-blue" style="flex:1" onclick="exportData()">نسخ البيانات 📋</button>
+                    <button class="btn btn-green" style="flex:1" onclick="importData()">استلام بيانات 📥</button>
+                </div>
+                <p style="font-size: 10px; color: #666; margin-top: 10px;">* انسخ الكود من هنا وابعدته للموبايل التاني وارفعه هناك.</p>
+            </div>
+
+            <div class="card no-print">
+                <div class="card-header">⚙️ إدارة الفصول</div>
+                <div class="flex-row">
+                    <input id="newClassName" class="input" style="margin:0" placeholder="اسم فصل جديد">
+                    <button class="btn btn-green" onclick="addClass()">إضافة</button>
+                </div>
+                <button class="btn btn-red" style="width:100%; margin-top:10px" onclick="delClass()">حذف الفصل الحالي 🗑️</button>
+            </div>
+
+            <div class="card no-print">
+                <div class="card-header">📅 تحديد أيام الخدمة في الجدول</div>
+                <div id="days-config" style="display:grid; grid-template-columns: repeat(4, 1fr); gap:8px;"></div>
+            </div>
+
+            <div class="card no-print">
+                <div class="card-header">👥 إضافة أسماء الفريق</div>
+                <textarea id="namesArea" class="input" style="height:70px" placeholder="حط الأسامي هنا.. كل اسم في سطر"></textarea>
+                <div class="flex-row">
+                    <button class="btn btn-green" style="flex:1" onclick="addNames()">حفظ الأسماء</button>
+                    <button class="btn btn-red" style="flex:1" onclick="clearAllData()">مسح حضور الفصل ⚠️</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">📊 كشف الحضور النهائي 
+                    <button class="btn btn-blue no-print" onclick="window.print()">طباعة 🖨️</button>
+                </div>
+                <div class="table-area">
+                    <table id="mainTable">
+                        <thead><tr id="h-row"></tr></thead>
+                        <tbody id="b-rows"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <nav class="nav no-print">
+        <div class="nav-item active" id="nav-scan" onclick="showPage('scan')"><span>📸</span><span>الماسح</span></div>
+        <div class="nav-item" id="nav-admin" onclick="showPage('admin')"><span>📊</span><span>الإدارة والكشف</span></div>
+    </nav>
+</div>
+
+<script>
+    const daysName = ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
+    let db = JSON.parse(localStorage.getItem('RAI_MASTER_SYNC_V1')) || {
+        active: "كشافة",
+        classes: { "كشافة": { members: [], logs: {}, serviceDays: [5] } }
+    };
+
+    function login() {
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('app').style.display = 'block';
+        init();
+    }
+
+    function init() { renderClasses(); renderDays(); refresh(); startScanner(); }
+
+    function showPage(p) {
+        document.querySelectorAll('.page').forEach(x => x.style.display='none');
+        document.getElementById('page-'+p).style.display='block';
+        document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
+        document.getElementById('nav-'+p).classList.add('active');
+        refresh();
+    }
+
+    function renderClasses() {
+        let sel = document.getElementById('classSelector');
+        sel.innerHTML = Object.keys(db.classes).map(c => `<option ${c===db.active?'selected':''}>${c}</option>`).join('');
+        document.getElementById('displayClassName').innerText = "الفصل الحالي: " + db.active;
+    }
+
+    function addClass() {
+        let name = document.getElementById('newClassName').value.trim();
+        if(name && !db.classes[name]) {
+            db.classes[name] = { members: [], logs: {}, serviceDays: [5] };
+            db.active = name;
+            save(); renderClasses(); document.getElementById('newClassName').value = '';
+        }
+    }
+
+    function delClass() {
+        if(Object.keys(db.classes).length > 1 && confirm('حذف فصل ' + db.active + ' وكل بياناته؟')) {
+            delete db.classes[db.active];
+            db.active = Object.keys(db.classes)[0];
+            save(); renderClasses();
+        }
+    }
+
+    function renderDays() {
+        let sd = db.classes[db.active].serviceDays;
+        document.getElementById('days-config').innerHTML = daysName.map((d, i) => `
+            <div onclick="toggleDay(${i})" style="padding:10px; text-align:center; border-radius:10px; cursor:pointer; font-size:12px; border:1px solid #ddd; background:${sd.includes(i)?'var(--accent)':'#fff'}; color:${sd.includes(i)?'#fff':'#333'}">
+                ${d}
+            </div>
+        `).join('');
+    }
+
+    function toggleDay(i) {
+        let sd = db.classes[db.active].serviceDays;
+        if(sd.includes(i)) db.classes[db.active].serviceDays = sd.filter(x => x !== i);
+        else db.classes[db.active].serviceDays.push(i);
+        save(); renderDays();
+    }
+
+    function refresh() {
+        let cls = db.classes[db.active];
+        let now = new Date(), m = now.getMonth(), y = now.getFullYear();
+        let daysInMonth = new Date(y, m+1, 0).getDate();
+        let sDates = [];
+        for(let i=1; i<=daysInMonth; i++) {
+            let d = new Date(y, m, i);
+            if(cls.serviceDays.includes(d.getDay())) sDates.push({num: i, name: daysName[d.getDay()]});
+        }
+
+        let h = `<th>م</th><th style="text-align:right; min-width:120px">الاسم</th>` + 
+                sDates.map(d => `<th>${d.name}<br>${d.num}/${m+1}</th>`).join('') + 
+                `<th>ح</th><th>غ</th><th>%</th>`;
+        document.getElementById('h-row').innerHTML = h;
+
+        document.getElementById('b-rows').innerHTML = cls.members.sort().map((m, idx) => {
+            let pCount = 0;
+            let row = `<td>${idx+1}</td><td style="text-align:right; font-weight:bold">${m} <span class="no-print" onclick="delMember('${m}')" style="color:red; cursor:pointer; font-size:9px"> [X]</span></td>`;
+            sDates.forEach(sd => {
+                let key = `${y}-${m+1}-${sd.num}`;
+                let ok = cls.logs[m] && cls.logs[m].includes(key);
+                if(ok) pCount++;
+                row += `<td class="day-cell ${ok?'is-p':''}" onclick="toggleP('${m}','${key}')"></td>`;
+            });
+            let per = sDates.length ? Math.round((pCount/sDates.length)*100) : 0;
+            return `<tr>${row}<td>${pCount}</td><td>${sDates.length-pCount}</td><td>${per}%</td></tr>`;
+        }).join('');
+    }
+
+    function toggleP(name, key) {
+        let cls = db.classes[db.active];
+        if(!cls.logs[name]) cls.logs[name] = [];
+        if(cls.logs[name].includes(key)) cls.logs[name] = cls.logs[name].filter(x => x !== key);
+        else cls.logs[name].push(key);
+        save();
+    }
+
+    function delMember(n) { if(confirm('حذف '+n+'؟')) { db.classes[db.active].members = db.classes[db.active].members.filter(x=>x!==n); save(); } }
+    function addNames() {
+        let val = document.getElementById('namesArea').value.split('\n');
+        val.forEach(n => {
+            let t = n.trim();
+            if(t && !db.classes[db.active].members.includes(t)) db.classes[db.active].members.push(t);
+        });
+        document.getElementById('namesArea').value = ''; save();
+    }
+
+    function clearAllData() { if(confirm('⚠️ مسح حضور الفريق كله؟')) { db.classes[db.active].logs = {}; save(); } }
+    function save() { localStorage.setItem('RAI_MASTER_SYNC_V1', JSON.stringify(db)); refresh(); }
+    function switchClass() { db.active = document.getElementById('classSelector').value; save(); renderClasses(); renderDays(); }
+
+    function exportData() {
+        let dataStr = JSON.stringify(db);
+        navigator.clipboard.writeText(dataStr).then(() => {
+            alert("تم نسخ البيانات بنجاح! ابعتها للموبايل التاني واعمل لها استلام هناك.");
+        });
+    }
+
+    function importData() {
+        let promptData = prompt("حط الكود اللي نسخته من الموبايل الأول هنا:");
+        if(promptData) {
+            try {
+                JSON.parse(promptData);
+                localStorage.setItem('RAI_MASTER_SYNC_V1', promptData);
+                location.reload();
+            } catch(e) { alert("الكود غير صحيح!"); }
+        }
+    }
+
+    let scanner;
+    function startScanner() {
+        scanner = new Html5Qrcode("reader");
+        scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: 250 }, (text) => {
+            let name = text.trim();
+            let cls = db.classes[db.active];
+            if(cls.members.includes(name)) {
+                let now = new Date(), key = `${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}`;
+                if(!cls.logs[name]) cls.logs[name] = [];
+                if(!cls.logs[name].includes(key)) {
+                    cls.logs[name].push(key);
+                    save();
+                    if(navigator.vibrate) navigator.vibrate(200); // اهتزاز عند النجاح
+                    new Audio('https://www.soundjay.com/buttons/beep-07a.mp3').play().catch(()=>{});
+                    document.getElementById('status').innerText = "✅ سجلت: " + name;
+                    setTimeout(() => { document.getElementById('status').innerText = "بانتظار الكود..."; }, 2000);
+                }
+            }
+        }).catch(()=>{});
+    }
+</script>
+</body>
+</html>
